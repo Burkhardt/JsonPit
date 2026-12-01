@@ -197,9 +197,11 @@ public class JsonPitBase
 	private RaiPath pitDir;
 	protected IEnumerable<TextFile> EnumerateChangeFiles()
 	{
-		if (!PitDir.Exists())
+		// A read-only projection can inspect an absent pit without creating its directory.
+		var directory = ReadOnly ? JsonFile.Path : PitDir;
+		if (!directory.Exists())
 			return Enumerable.Empty<TextFile>();
-		return PitDir.EnumerateFiles("*.json")
+		return directory.EnumerateFiles("*.json")
 			.Where(f => f.Name != JsonFile.Name)   // exclude the pit file itself
 			.Select(f => new TextFile(f.FullName));
 	}

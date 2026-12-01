@@ -17,7 +17,7 @@
 		<PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
 		<RepositoryUrl>https://github.com/Burkhardt/JsonPit</RepositoryUrl>
 		<RepositoryType>github</RepositoryType>
-		<PackageReleaseNotes>Eligible local ticket holders write with zero propagation wait. A returning process yields to other PIDs. Cloud pits retain the CR090 propagation wait and machine-wide cooldown. Both save APIs report PitSaveResult.WaitedMs.</PackageReleaseNotes>
+		<PackageReleaseNotes>Read-only change-file discovery inspects the existing directory without creating it.</PackageReleaseNotes>
 		<PackageIcon>HardCastle.png</PackageIcon>
 		<DefaultItemExcludes>$(DefaultItemExcludes);JsonPit.Tests\**</DefaultItemExcludes>
 	</PropertyGroup>
