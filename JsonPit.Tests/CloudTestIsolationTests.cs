@@ -11,8 +11,8 @@ public class CloudTestIsolationTests
 	public void CloudFixtureRoots_AreIsolatedUnderTestCloud()
 	{
 		var root = ConfiguredCloudPits.RequirePitRoot("isolation-check");
-		var providerRoot = Os.CloudRoot(Os.TestCloud);
-		Assert.Equal(Os.TestCloud, ConfiguredCloudPits.ProviderNameOrNull());
+		var providerRoot = Os.CloudRoot(Os.TestDataCloud);
+		Assert.Equal(Os.TestDataCloud, ConfiguredCloudPits.ProviderNameOrNull());
 		Assert.StartsWith(providerRoot.FullPath, root.FullPath);
 		Assert.StartsWith("RAIkeep.Test.", ConfiguredCloudPits.RunDirectory);
 		Assert.True(Guid.TryParseExact(ConfiguredCloudPits.RunDirectory["RAIkeep.Test.".Length..], "N", out _));

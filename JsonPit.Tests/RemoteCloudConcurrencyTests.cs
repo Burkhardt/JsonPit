@@ -68,7 +68,7 @@ public sealed class RemoteCloudConcurrencyTests : IDisposable
 		localRoot.mkdir();
 		var stopwatch = Stopwatch.StartNew();
 		output.WriteLine($"Test id  : {testId}");
-		output.WriteLine($"Provider : {Os.TestCloud}");
+		output.WriteLine($"Provider : {Os.TestDataCloud}");
 		output.WriteLine($"Machines : {Environment.MachineName} (local claimant) / {MzansiHost} (remote claimant)");
 
 		// ── Phase 1: the local process claims master and canonically persists ──────

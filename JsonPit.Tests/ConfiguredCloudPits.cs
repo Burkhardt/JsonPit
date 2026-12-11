@@ -14,7 +14,7 @@ namespace JsonPit.Tests;
 /// </summary>
 internal static class ConfiguredCloudPits
 {
-	internal static string Provider => Os.TestCloud;
+	internal static string Provider => Os.TestDataCloud;
 	internal static readonly string RunDirectory = $"RAIkeep.Test.{Guid.NewGuid():N}";
 
 	/// <summary>Configured TestCloud only: local tests never fall back to a live provider.</summary>
@@ -28,7 +28,7 @@ internal static class ConfiguredCloudPits
 	internal static RaiPath RequirePitRoot(params string[] segments)
 	{
 		if (ProviderNameOrNull() is null)
-			Assert.Skip("Local cloud tests require an available Os.TestCloud root; no OneDrive fallback.");
+			Assert.Skip("Local cloud tests require an available Os.TestDataCloud root; no OneDrive fallback.");
 		var path = Os.CloudRoot(Provider) / RunDirectory;
 		foreach (var segment in segments)
 			path /= segment;
@@ -55,7 +55,7 @@ internal static class ConfiguredCloudPits
 		var result = SshSystem.ExecuteRemoteCommand(host, "cat ~/.config/RAIkeep.json5", timeoutMilliseconds: 5000);
 		if (!result.Succeeded) Assert.Skip($"Cannot read {host}'s TestCloud configuration.");
 		var config = PitJson.ParseObject(result.StandardOutput);
-		if ((string)config["TestCloud"] != Provider) Assert.Skip($"The TestCloud roles on this host and {host} differ.");
+		if (Provider is null || (string)config["TestDataCloud"] != Provider) Assert.Skip($"The TestCloud roles on this host and {host} differ.");
 		// Resolve the remote mapping with Amafu on the peer, including its native home and links.
 		var lookup = new AmafuCommand().OverSsh(host).Run(["list", "cloud", Provider], 5000);
 		var path = lookup.StandardOutput.Trim().TrimEnd('/');
