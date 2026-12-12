@@ -118,7 +118,8 @@ public sealed class CR090Tests : IDisposable
 		await save;
 		var text = canonical.ReadAllText();
 		foreach (var id in new[] { "remote", "local", "peer" }) Assert.Contains(id, text);
-		Assert.Single(dir.EnumerateFiles("*.receipt"));
+		Assert.Equal(2, dir.EnumerateFiles("*.receipt").Count());
+		Assert.Equal(2, dir.EnumerateFiles("*.json").Count());
 		Assert.Equal("Returned", pit.MasterFlag().ReadTicket().State);
 	}
 

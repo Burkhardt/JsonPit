@@ -143,6 +143,36 @@ public sealed class ReceiptMaintenanceTests : IDisposable
 			DateTimeStyles.RoundtripKind, out _));
 	}
 
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void ChangeFile_RepeatedIdSurvivesReceiptCleanupAndCanonicalReopen(bool nested)
+	{
+		var directory = (root / "Revisions").mkdir();
+		string[] rows = [
+			"""{"Id":"A","Modified":"2026-12-11T10:00:00.0000001Z","Name":"first","Keep":42}""",
+			"""{"Id":"B","Modified":"2026-12-11T10:00:01.0000002Z","Name":"other"}""",
+			"""{"Id":"A","Modified":"2026-12-11T10:00:02.0000003Z","Name":"last"}"""
+		];
+		var payload = "[" + string.Join(",", rows.Select(row => nested ? "[" + row + "]" : row)) + "]";
+		var stem = ChangeFile.ComposeName(DateTimeOffset.UtcNow, "Peer-app-42", CanonicalJson.Sha256Hex(payload));
+		var change = new TextFile(directory, stem, "json");
+		change.WriteAllText(payload);
+		using (var pit = new Pit(directory, readOnly: false, unflagged: true))
+		{
+			Assert.Equal(1, pit.Maintain(apply: true).ReceiptsCreated);
+			TicketFixture.SetCleanupGrace(TimeSpan.Zero);
+			Assert.Equal(1, pit.Maintain(apply: true).ChangeFilesRemoved);
+		}
+		Assert.False(change.Exists());
+		Assert.False(ReceiptFile.PathFor(change.FullName).Exists());
+		using var reopened = new Pit(directory);
+		Assert.Equal(new[] { "last", "first" }, reopened.HistoricItems["A"].History.Select(i => (string)i["Name"]));
+		Assert.Equal(new long[] { 3, 1 }, reopened.HistoricItems["A"].History.Select(i => i.Modified.UtcTicks % TimeSpan.TicksPerSecond));
+		Assert.Equal(42, (int)reopened["A"]["Keep"]);
+		Assert.Equal("other", (string)reopened["B"]["Name"]);
+	}
+
 	[Fact]
 	public void ReceiptTime_SurvivesPitRestart_AndLaterPassRemovesChangeThenReceipt()
 	{

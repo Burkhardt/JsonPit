@@ -110,7 +110,11 @@ public sealed class SplitMasterRecoveryTests : IDisposable
 			.Where(f => f.Name != pit.JsonFile.Name)
 			.Where(f => ChangeFile.IdentityOf(f.Name) == pit.ExactProcessIdentity)
 			.ToList();
-		Assert.Equal("DirtyC", (string)Assert.Single(ChangeFile.ReadValidated(Assert.Single(changeFiles)))["Id"]);
+		Assert.Equal(2, changeFiles.Count);
+		var accounted = Assert.Single(changeFiles, f => ReceiptFile.PathFor(f.FullName).Exists());
+		Assert.Equal(new[] { "TenureA", "TenureB" }, ChangeFile.ReadValidated(accounted).Select(row => (string)row["Id"]));
+		var pending = Assert.Single(changeFiles, f => !ReceiptFile.PathFor(f.FullName).Exists());
+		Assert.Equal("DirtyC", (string)Assert.Single(ChangeFile.ReadValidated(pending))["Id"]);
 		Assert.Contains("TenureA", new TextFile(pit.JsonFile.FullName).ReadFromDisk());
 		Assert.Contains("TenureB", new TextFile(pit.JsonFile.FullName).ReadFromDisk());
 

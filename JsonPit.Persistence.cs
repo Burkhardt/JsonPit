@@ -137,35 +137,38 @@ public partial class Pit
 	/// </summary>
 	private static void ParseHistoricItems(JArray values, ConcurrentDictionary<string, PitItems> target, int maxCount, bool markClean = false)
 	{
+		void Replay(JObject obj)
+		{
+			var item = new PitItem(obj);
+			if (markClean) item.Validate();
+			PushHistoricalFragment(target, item, maxCount);
+		}
+
 		foreach (JToken token in values)
 		{
 			switch (token)
 			{
 				case JObject obj:
-					var single = new PitItem(obj);
-					if (markClean) single.Validate();
-					var store = target.GetOrAdd(single.Id, key => PitItems.Create(key, maxCount));
-					target[single.Id] = store.Push(single);
+					Replay(obj);
 					break;
-				case JArray inner when inner.HasValues:
+				case JArray inner:
 					if (inner.Any(element => element is not JObject))
 						throw new FormatException("JSON file format is not compatible with JsonPit: history arrays must contain only objects");
-					var q = (from o in inner.OfType<JObject>() select new PitItem(o)).ToList();
-					if (q.Count == 0) break;
-					var stack = PitItems.Create(q[^1].Id, maxCount);
-					foreach (var item in q)
-					{
-						if (markClean) item.Validate();
-						stack = stack.Push(item);
-					}
-					target.TryAdd(q[^1].Id, stack);
-					break;
-				case JArray:
+					foreach (JObject fragment in inner) Replay(fragment);
 					break;
 				default:
 					throw new FormatException($"JSON file format is not compatible with JsonPit: unsupported token type {token.Type}");
 			}
 		}
+	}
+
+	// A group may contain multiple IDs, and a later group may extend an earlier history.
+	// Only used while building a private snapshot or initializing a new Pit.
+	private static void PushHistoricalFragment(ConcurrentDictionary<string, PitItems> target, PitItem item, int maxCount)
+	{
+		var id = item.Id;
+		if (!target.TryGetValue(id, out var history)) history = PitItems.Create(id, maxCount);
+		target[id] = history.Push(item);
 	}
 	/// <summary>
 	/// Persists the pit under the agreed v3.13.2 persistence boundary (CR003).
@@ -184,7 +187,8 @@ public partial class Pit
 	/// </para>
 	/// </summary>
 	/// <returns>The canonical write or fallback publication completed for this snapshot.</returns>
-	private PitSaveResult WriteCanonical(out ConcurrentDictionary<string, PitItems> persisted, bool pretty = false)
+	private PitSaveResult WriteCanonical(out ConcurrentDictionary<string, PitItems> persisted,
+		List<(RaiFile File, JArray Payload)> merged, bool pretty = false)
 	{
 		persisted = new(Comparer);
 		FlushLiveItems();
@@ -230,12 +234,21 @@ public partial class Pit
 		var pitFile = new TextFile(JsonFile.FullName);
 		pitFile.Lines = [rawJson];
 		pitFile.Changed = true;
-		if (CheckClaimForSave() is { } fallback) return fallback;
+		// Publish exactly the captured fragments before the final ownership check.
+		// Later live edits stay dirty. A lost turn needs no second publication.
+		int published = 0;
+		if (WriteAhead && includedDirty.Count > 0)
+		{
+			merged.AddRange(ChangeBatch.Publish(PitDir, ExactProcessIdentity, includedDirty));
+			published = includedDirty.Count;
+			foreach (var fragment in includedDirty) fragment.Validate();
+		}
+		if (CheckClaimForSave(published) is { } fallback) return fallback;
 		pitFile.Save();
 		saveStateInitialized = true;
 		canonicalSeen = true;
 		canonicalHadData = canonicalHadData || snapshotHasData;
-		if (!unflagged)
+		if (!unflagged && !WriteAhead)
 		{
 			foreach (var fragment in includedDirty)
 				RecordInRecoveryWriteSet(fragment);
@@ -286,13 +299,15 @@ public partial class Pit
 		return FinishStore(turn.Claimed) with { WaitedMs = waited };
 	}
 
-	private PitSaveResult? CheckClaimForSave()
+	private bool WriteAhead => !unflagged && JsonFile.Path.Cloud;
+
+	private PitSaveResult? CheckClaimForSave(int published = 0)
 	{
 		if (unflagged) return null;
 		var conflicts = MasterFlagFile.ConflictFlags(PitDir).ToList();
 		var owners = conflicts.Select(f => (File: f, Owner: ReadFlagOwner(f))).ToList();
 		if (OwnsClaim() && owners.All(f => f.Owner.Length != 0 && f.Owner != ExactProcessIdentity)) return null;
-		var fallback = PitSaveResult.FromChanges(CreateChangeFiles());
+		var fallback = PitSaveResult.FromChanges(published + CreateChangeFiles());
 		PublishRecoveryStatus(RecoveryStage.ConflictDetected, RecoveryRole.Loser, nameof(Store),
 			"The claimed ticket changed, expired, or conflicted before canonical persistence.");
 		foreach (var conflict in conflicts.Where(f => ReadFlagOwner(f) == ExactProcessIdentity))
@@ -349,9 +364,9 @@ public partial class Pit
 			PublishAllLiveState();
 		}
 		finally { stateGate.ExitWriteLock(); }
-		var written = WriteCanonical(out snapshot);
+		var written = WriteCanonical(out snapshot, merged);
 		if (written.Outcome != PitSaveOutcome.Wrote) return written;
-		AccountAndClean(result, merged, snapshot);
+		AccountAndClean(result, merged, WriteAhead ? ReadCanonicalSnapshot() : snapshot);
 		if (unflagged || ReturnClaim(DateTimeOffset.UtcNow))
 		{
 			recoveryWriteSet.Clear();

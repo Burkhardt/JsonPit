@@ -108,6 +108,27 @@ public partial class Pit
 	private (int Published, int Failed) PublishFragmentsAsChangeFiles(IReadOnlyDictionary<string, PitItem> fragments, string operation, Guid correlationId)
 	{
 		int published = 0, failed = 0;
+		if (fragments.Count > 0 && WriteAhead)
+		{
+			try
+			{
+				var files = ChangeBatch.Publish(PitDir, ExactProcessIdentity, fragments.Values.ToList());
+				foreach (var entry in fragments)
+				{
+					entry.Value.Validate();
+					recoveryWriteSet.TryRemove(entry.Key, out _);
+				}
+				PublishRecoveryStatus(RecoveryStage.ChangeFilesPublished, CurrentRecoveryRole(), operation,
+					"Published validated recovery batches.", fragmentCount: fragments.Count, fileCount: files.Count,
+					correlationId: correlationId);
+				return (fragments.Count, 0);
+			}
+			catch (Exception ex)
+			{
+				Debug.WriteLine($"[JsonPit] batch publication failed: {ex.Message}");
+				return (0, fragments.Count);
+			}
+		}
 		foreach (var entry in fragments)
 		{
 			try

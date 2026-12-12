@@ -330,13 +330,9 @@ public partial class Pit : JsonPitBase, IEnumerable<PitItems>, IDisposable
 	private void initValues(IEnumerable<PitItems> values)
 	{
 		if (values is null) return;
-		foreach (var pitItems in values.Where(pi => pi.Count > 0))
-		{
-			var q = (from o in pitItems select new PitItem(o)).ToList();
-			var stack = PitItems.Create(q[^1].Id, DefaultMaxCount);
-			foreach (var item in q) stack = stack.Push(item);
-			HistoricItems.TryAdd(q[^1].Id, stack);
-		}
+		foreach (var history in values)
+			foreach (var fragment in history)
+				PushHistoricalFragment(HistoricItems, new PitItem(fragment), DefaultMaxCount);
 		PublishAllLiveState();
 	}
 	#endregion

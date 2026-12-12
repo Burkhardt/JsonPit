@@ -33,7 +33,7 @@ public partial class Pit
 		return snapshot;
 	}
 	/// <summary>
-	/// Find changes in memory vs disk and persist them as individual change files alongside the pit file.
+	/// Publish a dirty snapshot. Mark it clean only after all cloud batches verify.
 	/// </summary>
 	private int CreateChangeFiles()
 	{
@@ -42,6 +42,12 @@ public partial class Pit
 		stateGate.EnterWriteLock();
 		try { dirty = HistoricItems.Values.SelectMany(history => history.Fragments).Where(item => !item.Valid()).ToList(); }
 		finally { stateGate.ExitWriteLock(); }
+		if (WriteAhead && dirty.Count > 0)
+		{
+			ChangeBatch.Publish(PitDir, ExactProcessIdentity, dirty);
+			foreach (var item in dirty) item.Validate();
+			return dirty.Count;
+		}
 		foreach (var fragment in dirty)
 		{
 			CreateChangeFile(fragment);
@@ -447,7 +453,7 @@ public partial class Pit
 		var newlyEligible = 0;
 		foreach (var entry in mergedFiles)
 		{
-			if (!CanonicalAccountsFor(entry.Payload, canonicalSnapshot))
+			if (!CanonicalAccountsFor(entry.Payload, canonicalSnapshot) || !IsCurrentExactMaster())
 			{
 				result.Deferred.Add($"Canonical pit does not yet account for {entry.File.NameWithExtension}");
 				continue;
@@ -499,7 +505,8 @@ public partial class Pit
 			{
 				var receipt = new ReceiptFile(entry.File.FullName);
 				if (now - receipt.Time < ChangeFileCleanupGrace) continue;
-				if (!IsCurrentExactMaster() || !JsonFile.Exists() ||
+				if (!JsonFile.Exists() || !JToken.DeepEquals(ChangeFile.ReadValidated(entry.File), entry.Payload) ||
+					!IsCurrentExactMaster() ||
 					!CanonicalAccountsFor(entry.Payload, canonicalSnapshot))
 				{
 					result.Deferred.Add($"Cleanup revalidation deferred {entry.File.NameWithExtension}");

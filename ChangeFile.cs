@@ -118,11 +118,31 @@ public static class ChangeFile
 		if (string.IsNullOrWhiteSpace(content)) return null;
 		try
 		{
-			return PitJson.ParseArray(content);
+			var payload = PitJson.ParseArray(content);
+			if (payload.Count == 0) return null;
+			foreach (var entry in payload)
+			{
+				if (entry is JArray group)
+				{
+					if (group.Count == 0) return null;
+					foreach (var row in group)
+						if (!ValidFragment(row)) return null;
+				}
+				else if (!ValidFragment(entry)) return null;
+			}
+			return payload;
 		}
 		catch (Newtonsoft.Json.JsonException)
 		{
 			return null;
 		}
 	}
+
+	private static bool ValidFragment(JToken row) =>
+		row is JObject obj && obj["Id"]?.Type == JTokenType.String &&
+		!string.IsNullOrWhiteSpace((string)obj["Id"]) &&
+		(obj["Deleted"] is null || obj["Deleted"].Type == JTokenType.Boolean) &&
+		(obj["Modified"] is null || (obj["Modified"].Type == JTokenType.String &&
+			DateTimeOffset.TryParse((string)obj["Modified"], System.Globalization.CultureInfo.InvariantCulture,
+				System.Globalization.DateTimeStyles.RoundtripKind, out _)));
 }

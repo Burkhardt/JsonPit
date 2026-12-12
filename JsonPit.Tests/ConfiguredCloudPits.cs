@@ -14,6 +14,11 @@ namespace JsonPit.Tests;
 /// </summary>
 internal static class ConfiguredCloudPits
 {
+	static ConfiguredCloudPits()
+	{
+		if (OperatingSystem.IsMacOS()) AppContext.SetSwitch("JsonPit.TestEngenhoTiming", true);
+	}
+
 	internal static string Provider => Os.TestDataCloud;
 	internal static readonly string RunDirectory = $"RAIkeep.Test.{Guid.NewGuid():N}";
 
