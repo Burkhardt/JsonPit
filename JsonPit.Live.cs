@@ -135,7 +135,7 @@ public partial class Pit
 			var updated = current.Push(item);
 			if (ReferenceEquals(updated, current)) return false;
 			if (!HistoricItems.TryUpdate(item.Id, updated, current)) continue;
-			var adopt = refreshModified && (current.Count == 0 || current.LatestFragment().Deleted);
+			var adopt = refreshModified && (current.Count == 0 || current.LatestFragment()?.Deleted != false);
 			PublishLiveState(slot, item.Id, updated, adopt ? item : null);
 			return true;
 		}

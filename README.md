@@ -8,11 +8,11 @@ Cloud-effect tests resolve the TestCloud role from the real RAIkeep configuratio
 TestCloud on both hosts. Missing prerequisites produce an explicit skip. Select the cloud cases
 with `dotnet test JsonPit.Tests --filter 'Category=CloudEffect'`.
 
-## 4.7.7
+## 4.8.0
 
-JsonPit 4.7.7 adds CR100 batched ChangeFile publication for cloud pits, including flat multi-fragment arrays with SHA-256 names and nested fragment replay. Cloud saves verify ChangeFiles before acknowledgement and defer cleanup until canonical accounting and ownership are revalidated.
+JsonPit 4.8.0 adds revision revocation and reinstatement decisions plus detached GetWithout/Preview previews, with original fragments preserved and a versioned envelope for decision-enabled pits.
 
-Latest release notes: [JsonPit 4.7.7 release notes](https://github.com/Burkhardt/RAIkeep/blob/main/doc/releases/v4.x/JsonPit_RELEASE_NOTES_4.x.md#477).
+Latest release notes: [JsonPit 4.8.0 release notes](https://github.com/Burkhardt/RAIkeep/blob/main/doc/releases/v4.x/JsonPit_RELEASE_NOTES_4.x.md#480).
 
 ## Previous Versions
 
@@ -23,13 +23,13 @@ For release notes and changelogs of earlier releases, see the [JsonPit 4.x Relea
 ### .NET CLI
 
 ```bash
-dotnet add package JsonPit --version 4.7.7
+dotnet add package JsonPit --version 4.8.0
 ```
 
 ### PackageReference
 
 ```xml
-<PackageReference Include="JsonPit" Version="4.7.7" />
+<PackageReference Include="JsonPit" Version="4.8.0" />
 ```
 
 JsonPit stores JSON documents with value history across processes, machines, and servers using [asynchronous persistence with eventual durability](https://github.com/Burkhardt/RAIkeep/blob/main/MANIFESTO.md#asynchronous-persistence-with-eventual-durability). Change requests and release notes are kept in the RAIkeep [documentation archive](https://github.com/Burkhardt/RAIkeep/tree/main/doc).
@@ -38,9 +38,9 @@ JsonPit stores JSON documents with value history across processes, machines, and
 
 ## Start Here
 
-For the 4.7.7 live-reference behavior, read [MUTATION_TRACKING.md](https://github.com/Burkhardt/JsonPit/blob/main/MUTATION_TRACKING.md). It defines the supported mutation API, per-instance tracking modes, and detection-time timestamps for fallback edits. Agents and contributors should also read [AGENTS.md](https://github.com/Burkhardt/JsonPit/blob/main/AGENTS.md).
+For the 4.8.0 live-reference behavior, read [MUTATION_TRACKING.md](https://github.com/Burkhardt/JsonPit/blob/main/MUTATION_TRACKING.md). It defines the supported mutation API, per-instance tracking modes, and detection-time timestamps for fallback edits. Agents and contributors should also read [AGENTS.md](https://github.com/Burkhardt/JsonPit/blob/main/AGENTS.md).
 
-If you want to use JsonPit 4.7.7 from NuGet in another service or agent workflow, start with [GettingStarted.md](https://github.com/Burkhardt/JsonPit/blob/main/GettingStarted.md).
+If you want to use JsonPit 4.8.0 from NuGet in another service or agent workflow, start with [GettingStarted.md](https://github.com/Burkhardt/JsonPit/blob/main/GettingStarted.md).
 
 That guide now covers:
 

@@ -73,7 +73,7 @@ public partial class Pit : JsonPitBase, IEnumerable<PitItems>, IDisposable
 	public bool Contains(string itemId, bool withDeleted = false)
 	{
 		var isThere = HistoricItems.Keys.Contains(itemId, Comparer);
-		if (withDeleted) return isThere;
+		if (withDeleted) return isThere && HistoricItems[itemId].ProjectState(withDeleted: true) != null;
 		if (!isThere) return false;
 		var top = HistoricItems[itemId].ProjectState();
 		return top is { Deleted: false };
@@ -141,8 +141,9 @@ public partial class Pit : JsonPitBase, IEnumerable<PitItems>, IDisposable
 	/// </para>
 	/// </summary>
 	public bool AddHistorical(PitItem item) => AddCore(item, refreshModified: false);
-	private bool AddCore(PitItem item, bool refreshModified, bool legacyTombstone = false)
+	private bool AddCore(PitItem item, bool refreshModified, bool legacyTombstone = false, bool decision = false)
 	{
+		if (!decision && item != null && Revisions.IsDecision(item)) throw new ArgumentException("Reserved decision fragment.");
 		if (item is null) throw new ArgumentNullException(nameof(item));
 		// CR077: historical replay must not bypass live ownership. Import detached
 		// historical fragments rather than attaching another Pit's live graph.
@@ -258,7 +259,7 @@ public partial class Pit : JsonPitBase, IEnumerable<PitItems>, IDisposable
 	{
 		if (!HistoricItems.TryGetValue(oName, out var list))
 			return Enumerable.Empty<KeyValuePair<DateTimeOffset, JToken>>();
-		return from item in list.History
+		return from item in Revisions.Effective(list.History, null)
 				select new KeyValuePair<DateTimeOffset, JToken>(item.Modified, item.Deleted ? null : item[pName]);
 	}
 	public IEnumerable<KeyValuePair<DateTimeOffset, List<JToken>>> ValueListsOverTime(string oName, string pName)

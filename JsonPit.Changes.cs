@@ -29,7 +29,7 @@ public partial class Pit
 		var snapshot = new ConcurrentDictionary<string, PitItems>(Comparer);
 		if (!JsonFile.Exists() && !canonicalSeen) return snapshot;
 		var text = new TextFile(JsonFile.FullName).ReadAllText();
-		ParseHistoricItems(PitJson.ParseArray(text), snapshot, DefaultMaxCount, markClean: true);
+		ParseHistoricItems(ReadHistories(text), snapshot, DefaultMaxCount, markClean: true);
 		return snapshot;
 	}
 	/// <summary>

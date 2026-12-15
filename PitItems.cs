@@ -21,6 +21,7 @@ public class ItemsBase(string key = null)
 public class PitItems : ItemsBase, IEnumerable<PitItem>
 {
 	internal ImmutableList<PitItem> Fragments { get; private set; }
+	private bool hasDecisions;
 	/// <summary>Detached history snapshots; editing these cannot change accepted history.</summary>
 	public ImmutableList<PitItem> History => Fragments.Select(item => item.Snapshot()).ToImmutableList();
 	public ImmutableList<PitItem> Items => History;
@@ -29,6 +30,7 @@ public class PitItems : ItemsBase, IEnumerable<PitItem>
 	{
 		Fragments = history?.Select(item => item.Snapshot()).ToImmutableList() ?? ImmutableList<PitItem>.Empty;
 		MaxCount = maxCount;
+		hasDecisions = Fragments.Any(Revisions.IsDecision);
 	}
 	public static PitItems Create(string key, int maxCount = 10) =>
 		new(key, ImmutableList<PitItem>.Empty, maxCount);
@@ -63,14 +65,17 @@ public class PitItems : ItemsBase, IEnumerable<PitItem>
 	public PitItems Push(PitItem item)
 	{
 		// Exact replay idempotence: same timestamp and identical content → ignore.
-		if (Fragments.Any(f => f.Modified.UtcTicks == item.Modified.UtcTicks && JToken.DeepEquals(f, item)))
+		var decision = Revisions.IsDecision(item);
+		if (decision) Revisions.Body(item);
+		if (Fragments.Any(f => f.Modified.UtcTicks == item.Modified.UtcTicks && JToken.DeepEquals(f, item)
+			&& Revisions.RevisionBytes(f) == Revisions.RevisionBytes(item)))
 			return this;
 		var newHistory = Fragments.Add(item.Snapshot()).Sort(CompareFragments);
 		if (MaxCount > 0 && newHistory.Count > MaxCount)
 			newHistory = newHistory.RemoveRange(MaxCount, newHistory.Count - MaxCount);
-		return new PitItems(Key, ImmutableList<PitItem>.Empty, MaxCount) { Fragments = newHistory };
+		return new PitItems(Key, ImmutableList<PitItem>.Empty, MaxCount) { Fragments = newHistory, hasDecisions = hasDecisions || decision };
 	}
-	internal PitItem LatestFragment() => Fragments.IsEmpty ? null : Fragments[0];
+	internal PitItem LatestFragment() => hasDecisions ? Revisions.Effective(Fragments, null).FirstOrDefault() : Fragments.FirstOrDefault();
 	private int FindProjectionStartIndex(DateTimeOffset? at)
 	{
 		if (Fragments.IsEmpty) return -1;
@@ -100,6 +105,8 @@ public class PitItems : ItemsBase, IEnumerable<PitItem>
 	/// <returns></returns>
 	public PitItem ProjectState(DateTimeOffset? at = null, bool withDeleted = false)
 	{
+		if (hasDecisions)
+			return new PitItems(Key, Revisions.Effective(Fragments, at), 0).ProjectState(withDeleted: withDeleted);
 		var startIndex = FindProjectionStartIndex(at);
 		if (startIndex < 0) return null;
 		var newest = Fragments[startIndex];
@@ -177,5 +184,6 @@ public class PitItems : ItemsBase, IEnumerable<PitItem>
 			Key = key ?? list.FirstOrDefault()?.Id;
 		}
 		Fragments = list;
+		hasDecisions = Fragments.Any(Revisions.IsDecision);
 	}
 }

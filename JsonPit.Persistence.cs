@@ -77,16 +77,10 @@ public partial class Pit
 					lastFailure = "canonical file transiently empty during a known rewrite";
 					continue;
 				}
-				for (int i = 0, square = 0; i < jsonArrayOfArrayOfObject.Length && i < 100 && square < 2; i++)
-				{
-					if (jsonArrayOfArrayOfObject[i] == '[') square++;
-					else if (jsonArrayOfArrayOfObject[i] == '{')
-						throw new FormatException("JSON file format is not compatible with JsonPit");
-				}
 				// Build and validate the complete candidate before publishing anything.
 				var candidate = new ConcurrentDictionary<string, PitItems>(Comparer);
 				if (!emptyFile)
-					ParseHistoricItems(PitJson.ParseArray(jsonArrayOfArrayOfObject), candidate, DefaultMaxCount, markClean: true);
+					ParseHistoricItems(ReadHistories(jsonArrayOfArrayOfObject), candidate, DefaultMaxCount, markClean: true);
 				stateGate.EnterWriteLock();
 				try
 				{
@@ -135,11 +129,14 @@ public partial class Pit
 	/// state and enter the candidate clean (<paramref name="markClean"/>); fragments from
 	/// change files stay dirty because their canonical persistence follows the merge protocol.
 	/// </summary>
-	private static void ParseHistoricItems(JArray values, ConcurrentDictionary<string, PitItems> target, int maxCount, bool markClean = false)
+	private void ParseHistoricItems(JArray values, ConcurrentDictionary<string, PitItems> target, int maxCount, bool markClean = false)
 	{
 		void Replay(JObject obj)
 		{
-			var item = new PitItem(obj);
+			var item = new PitItem(obj) { MissingRevisionTime = obj["Modified"] == null };
+			if (Revisions.IsDecision(item) && !decisionsEnabled)
+				throw new NotSupportedException("Decision requires the enabled canonical format.");
+			if (Revisions.IsDecision(item) && item.MissingRevisionTime) throw new FormatException("Decision requires Modified.");
 			if (markClean) item.Validate();
 			PushHistoricalFragment(target, item, maxCount);
 		}
@@ -217,6 +214,8 @@ public partial class Pit
 					if (!fragment.Valid()) includedDirty.Add(fragment);
 					snapshotHasData = true;
 				}
+				if (!activating && !decisionsEnabled && clones.Any(Revisions.IsDecision))
+					throw new FormatException("Cannot write decision history in legacy format.");
 				model.Add(clones);
 				persisted[kvp.Key] = new PitItems(kvp.Key, clones, DefaultMaxCount);
 			}
@@ -227,7 +226,9 @@ public partial class Pit
 		}
 		// Serialization and cloud-file I/O run outside the gate; additions may continue.
 		var serializer = new JsonSerializer { DateFormatHandling = DateFormatHandling.IsoDateFormat };
-		var rawJson = JToken.FromObject(model, serializer)
+		var snapshot = JToken.FromObject(model, serializer);
+		if (activating || decisionsEnabled) snapshot = new JObject { ["Format"] = Revisions.Format, ["Histories"] = snapshot };
+		var rawJson = snapshot
 			.ToString(pretty ? Formatting.Indented : Formatting.None);
 		// Write directly through the shared no-delete TextFile.Save path — the canonical
 		// pathname never disappears; never use tmp-file-then-rename in cloud-synced areas.

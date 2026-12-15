@@ -26,6 +26,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<Content Include="cr101-identity.json" CopyToOutputDirectory="PreserveNewest" />
 		<Content Include="sample\**\*.*">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</Content>

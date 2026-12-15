@@ -16,6 +16,7 @@ public class PitItem : JObject, IEquatable<PitItem>
 	private static readonly string[] ProtectedMutationAttributes = [nameof(Id), nameof(Modified), nameof(Deleted)];
 	private string ClientSuppliedLifecycleAttribute { get; set; }
 	private bool inferredLegacyId;
+	internal bool MissingRevisionTime { get; set; }
 	internal LivePitItem LiveBinding { get; set; }
 	/// <summary>
 	/// Observe the root after Newtonsoft finishes notifying other subscribers. A live
@@ -360,6 +361,7 @@ public class PitItem : JObject, IEquatable<PitItem>
 		Modified = timestamp ?? (DateTimeOffset)other[nameof(Modified)];
 		ClientSuppliedLifecycleAttribute = nameof(Modified);
 		inferredLegacyId = other.inferredLegacyId;
+		MissingRevisionTime = other.MissingRevisionTime;
 	}
 	public PitItem(JObject from) : this(from, captureClientLifecycleAttributes: true) { }
 
