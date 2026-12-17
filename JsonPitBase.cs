@@ -74,23 +74,11 @@ public class JsonPitBase
 		if (!Monitor.TryEnter(claimGate)) return (false, default);
 		try
 		{
-			var turn = ReadOnly || unflagged || JsonFile.Path.Cloud ? ClaimAvailableTicket() : ClaimLocalTicket();
+			var turn = ClaimAvailableTicket();
 			if (turn.Acquired && !unflagged) OnMasterAuthorityEvaluated(true, ExactProcessIdentity, true);
 			return turn;
 		}
 		finally { Monitor.Exit(claimGate); }
-	}
-
-	private (bool Acquired, DateTimeOffset EarliestWriteUtc) ClaimLocalTicket()
-	{
-		// Serialize the ticket read and replacement across processes. Contenders never queue.
-		var pathBytes = System.Text.Encoding.UTF8.GetBytes(JsonFile.FullName.ToUpperInvariant());
-		var pathHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(pathBytes));
-		using var gate = new Mutex(false, "JsonPitClaim-" + pathHash);
-		try { if (!gate.WaitOne(0)) return (false, default); }
-		catch (AbandonedMutexException) { /* Ownership transfers to this thread. */ }
-		try { return ClaimAvailableTicket(); }
-		finally { gate.ReleaseMutex(); }
 	}
 
 	private (bool Acquired, DateTimeOffset EarliestWriteUtc) ClaimAvailableTicket()
