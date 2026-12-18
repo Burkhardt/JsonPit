@@ -231,8 +231,8 @@ public sealed class EventArchiveMaintenanceTests : IDisposable
 		var stem = $"{time.UtcTicks}_TestMachine-tests-1_Completed";
 		var eventsDir = (pitDirectory / EventDirectory.Name).mkdir();
 
-		// Write legacy hashed event file
-		var legacyFile = new RaiFile(eventsDir, $"{stem}_{sha}", "event");
+		// Historical EventDirectory wire format, no longer emitted by EventFile.
+		var legacyFile = new RaiFile(eventsDir, string.Join('_', stem, sha), "event");
 		new TextFile(legacyFile.FullName).WriteAllText(canonical);
 		Assert.True(legacyFile.Exists());
 
