@@ -53,7 +53,25 @@ internal sealed class LivePitItem
 		finally { refreshing--; }
 	}
 
-	internal void Restore() => Refresh(Baseline);
+	// Newtonsoft disallows writing back into the bucket currently raising a
+	// removal event. Restore that bucket through its parent instead.
+	private JObject removing;
+	internal void Restore()
+	{
+		if (removing?.Parent is JProperty property)
+		{
+			refreshing++;
+			try
+			{
+				JToken original = Baseline;
+				foreach (var key in property.AncestorsAndSelf().OfType<JProperty>().Reverse())
+					original = (original as JObject)?[key.Name];
+				property.Value = original?.DeepClone() ?? new JObject();
+			}
+			finally { refreshing--; }
+		}
+		Refresh(Baseline);
+	}
 
 	internal void Retire()
 	{
@@ -113,7 +131,10 @@ internal sealed class LivePitItem
 		// PropertyChanged notification. Wait for that notification before pruning
 		// tombstones, so we never edit the collection inside its own notification.
 		if (sender is JObject obj && changingProperties.Contains(obj)) return;
-		Owner.AcceptLiveChanges(this);
+		if (args.Action is NotifyCollectionChangedAction.Remove or NotifyCollectionChangedAction.Reset)
+			removing = sender as JObject;
+		try { Owner.AcceptLiveChanges(this); }
+		finally { removing = null; }
 	}
 	private void PropertyChanged(object sender, PropertyChangedEventArgs args)
 	{
@@ -132,9 +153,25 @@ internal sealed class LivePitItem
 
 	internal JObject Changes()
 	{
+		// An assignment replaces the supplied subtree. A missing member on an
+		// already observed object is a raw removal, never an explicit deletion.
 		var changes = Difference(Baseline, Item);
 		PitItem.ValidatePropertyMutationPayload(changes, Id);
+		PitItem.RejectNullProperties(Item);
+		ValidateRemovals(Baseline, Item);
 		return changes;
+	}
+
+	private void ValidateRemovals(JObject before, JObject after)
+	{
+		if (!observed.Contains(after)) return;
+		foreach (var property in before.Properties())
+		{
+			var current = after[property.Name];
+			if (current is null)
+				throw new ArgumentException($"Cannot remove '{property.Path}' directly. Use DeleteProperty or DeletePropertyPath.");
+			if (current is JObject child && property.Value is JObject prior) ValidateRemovals(prior, child);
+		}
 	}
 
 	/// <summary>Objects contribute leaf deltas; arrays remain atomic JSON values.</summary>

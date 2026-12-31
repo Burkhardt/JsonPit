@@ -48,16 +48,17 @@ public class ConsumerContractTests
 	}
 
 	[Fact]
-	public void G07_OneDeltaSetsAndTombstones()
+	public void G07_SetAndDeleteAreSeparateRevisions()
 	{
 		using var pit = Seed();
-		var delta = new PitItem("A1");
-		delta.ExtendWith(new JObject { ["Status"] = "Doing" });
-		delta.DeletePropertyPath("UseCase");
-		Assert.True(pit.Add(delta));
+		var item = pit["A1"];
+		item.ExtendWith(new JObject { ["Status"] = "Doing" });
+		item.DeletePropertyPath("UseCase");
 		var history = pit.HistoricItems["A1"].History;
-		Assert.Equal(2, history.Count);
-		Assert.Equal("Doing", (string)history[0]["Status"]);
+		Assert.Equal(3, history.Count);
+		Assert.Equal("Doing", (string)history[1]["Status"]);
+		Assert.Null(history[0]["Status"]);
+		Assert.Null(history[1]["UseCase"]);
 		Assert.Equal(JTokenType.Null, history[0]["UseCase"].Type);
 		Assert.Equal("Doing", (string)pit["A1"]["Status"]);
 		Assert.Null(pit["A1"]["UseCase"]);

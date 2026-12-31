@@ -278,11 +278,11 @@ namespace JsonPit.Tests
 				var baseTs = DateTimeOffset.UtcNow;
 				var item1 = new PitItem(symbol, invalidate: false, timestamp: baseTs.AddMinutes(-2));
 				item1["Price"] = 1;
-				pit.Add(item1);
-				pit.Save(force: true);  // why do I need to force it? because invalidate was set to false above
+				pit.AddHistorical(item1);
+				pit.Save(force: true);
 				var deleted = new PitItem(symbol, invalidate: false, timestamp: baseTs.AddMinutes(-1));
 				deleted.Delete(backDate100: false);
-				pit.Add(deleted);
+				pit.AddHistorical(deleted);
 				var hidden = pit.GetAt(symbol, deleted.Modified.AddTicks(1));
 				Assert.Null(hidden);
 				var visibleDeleted = pit.GetAt(symbol, deleted.Modified.AddTicks(1), withDeleted: true);

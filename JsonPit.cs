@@ -141,7 +141,7 @@ public partial class Pit : JsonPitBase, IEnumerable<PitItems>, IDisposable
 	/// </para>
 	/// </summary>
 	public bool AddHistorical(PitItem item) => AddCore(item, refreshModified: false);
-	private bool AddCore(PitItem item, bool refreshModified, bool legacyTombstone = false, bool decision = false)
+	private bool AddCore(PitItem item, bool refreshModified, bool explicitDeletion = false, bool decision = false)
 	{
 		if (!decision && item != null && Revisions.IsDecision(item)) throw new ArgumentException("Reserved decision fragment.");
 		if (item is null) throw new ArgumentNullException(nameof(item));
@@ -159,11 +159,11 @@ public partial class Pit : JsonPitBase, IEnumerable<PitItems>, IDisposable
 				return FlushFallback(slot);
 			});
 		}
-		if (refreshModified && !legacyTombstone) item.EnsureValidForLiveAdd();
+		if (refreshModified && !explicitDeletion) item.EnsureValidForLiveAdd();
 		return WithLiveState(item.Id, slot =>
 		{
 			FlushFallback(slot);
-			return AppendFragment(slot, item, refreshModified, legacyTombstone);
+			return AppendFragment(slot, item, refreshModified);
 		});
 	}
 	private static DateTimeOffset NextLiveMutationTimestamp()
@@ -231,7 +231,7 @@ public partial class Pit : JsonPitBase, IEnumerable<PitItems>, IDisposable
 			if (!existing) PitItem.ValidateLiveId(itemId);
 			var tombstone = new PitItem(itemId);
 			if (tombstone.Delete(by, backDate))
-				AddCore(tombstone, refreshModified: true, legacyTombstone: existing);
+				AddCore(tombstone, refreshModified: true, explicitDeletion: true);
 		}
 		catch (KeyNotFoundException) { }
 		catch (Exception) { return false; }

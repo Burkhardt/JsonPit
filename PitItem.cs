@@ -6,6 +6,11 @@ using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Linq;
 namespace JsonPit;
+public sealed class NullPropertyException : ArgumentException
+{
+	public NullPropertyException(string path) : base($"Property '{path}' cannot be null. Omit it to preserve its value or call DeleteProperty or DeletePropertyPath.") { }
+}
+
 public enum Compare { JSON, ByProperty }
 /// <summary>
 /// JSON-backed item with metadata and change tracking.
@@ -62,7 +67,7 @@ public class PitItem : JObject, IEquatable<PitItem>
 	}
 	#region Mutation
 	public bool SetProperty(string objectAsJsonString) => ExtendWith(PitJson.ParseObject(objectAsJsonString));
-	public void SetProperty(object obj) => SetProperty(JSON.SerializeDynamic(obj));
+	public void SetProperty(object obj) => SetProperty(JSON.SerializeDynamic(obj, JsonPitBase.jilOptions));
 	public void DeleteProperty(string propertyName)
 	{
 		ThrowIfProtectedTombstone(propertyName);
@@ -73,7 +78,7 @@ public class PitItem : JObject, IEquatable<PitItem>
 		}
 		Deleted = false;
 		Invalidate();
-		this[propertyName] = null;
+		base[propertyName] = JValue.CreateNull();
 	}
 	/// <summary>
 	/// Appends a property tombstone at a dot-delimited nested JSON path.
@@ -186,6 +191,7 @@ public class PitItem : JObject, IEquatable<PitItem>
 	public virtual bool ExtendWith(JObject obj)
 	{
 		ValidatePropertyMutationPayload(obj, Id);
+		RejectNullProperties(obj);
 		if (LiveBinding is { } live) return live.ApplyPatch(obj);
 		var originalClone = (JObject)DeepClone();
 		var mergeSettings = new JsonMergeSettings
@@ -203,8 +209,7 @@ public class PitItem : JObject, IEquatable<PitItem>
 		return changed;
 	}
 	/// <summary>
-	/// Merges a partial JSON object using JsonPit tombstone semantics. Null values
-	/// are retained in the historic fragment and omitted when state is projected.
+	/// Merges a partial JSON object using JsonPit tombstone semantics. Use explicit deletion methods for tombstones.
 	/// </summary>
 	public bool Merge(JObject patch)
 	{
@@ -214,8 +219,12 @@ public class PitItem : JObject, IEquatable<PitItem>
 	}
 	public virtual bool ExtendWith(JArray arr)
 	{
+		if (arr.Any(el => el.Type is JTokenType.Null or JTokenType.Undefined)) throw new NullPropertyException("_");
 		foreach (var row in arr.OfType<JObject>())
+		{
 			ValidatePropertyMutationPayload(row, Id);
+			RejectNullProperties(row);
+		}
 		if (LiveBinding is { } live)
 		{
 			var patch = new JObject();
@@ -266,6 +275,17 @@ public class PitItem : JObject, IEquatable<PitItem>
 			string.Equals(property.Name, nameof(Deleted), StringComparison.OrdinalIgnoreCase));
 		if (protectedProperty is not null)
 			throw new ProtectedAttributeException(protectedProperty.Name);
+		RejectNullProperties(payload);
+	}
+
+	// Arrays replace a value atomically. Their elements are data, never merge directives.
+	internal static void RejectNullProperties(JObject payload)
+	{
+		foreach (var p in payload.Properties())
+		{
+			if (p.Value.Type is JTokenType.Null or JTokenType.Undefined) throw new NullPropertyException(p.Path);
+			if (p.Value is JObject nested) RejectNullProperties(nested);
+		}
 	}
 
 	internal void EnsureValidForLiveAdd()
@@ -274,6 +294,8 @@ public class PitItem : JObject, IEquatable<PitItem>
 		ValidateLiveId(this[nameof(Id)]);
 		if (!string.IsNullOrWhiteSpace(ClientSuppliedLifecycleAttribute))
 			throw new ProtectedAttributeException(ClientSuppliedLifecycleAttribute);
+		if (this[nameof(Deleted)]?.Value<bool>() == true) throw new ProtectedAttributeException(nameof(Deleted));
+		RejectNullProperties(this);
 	}
 
 	/// <summary>Validates an entity identity at a live write boundary (CR049).</summary>
@@ -340,7 +362,7 @@ public class PitItem : JObject, IEquatable<PitItem>
 		Deleted = false;
 	}
 	public PitItem(string id, object extendWith, string comment = "")
-		: this(id, JSON.SerializeDynamic(extendWith), comment) { }
+		: this(id, JSON.SerializeDynamic(extendWith, JsonPitBase.jilOptions), comment) { }
 	public PitItem(string id, string extendWithAsJson, string comment = "")
 	{
 		Id = id;
@@ -363,7 +385,17 @@ public class PitItem : JObject, IEquatable<PitItem>
 		inferredLegacyId = other.inferredLegacyId;
 		MissingRevisionTime = other.MissingRevisionTime;
 	}
-	public PitItem(JObject from) : this(from, captureClientLifecycleAttributes: true) { }
+	public PitItem(JObject from) : this(from, captureClientLifecycleAttributes: true)
+	{
+		if (ClientSuppliedLifecycleAttribute is null)
+		{
+			if (from[nameof(Id)]?.Type == JTokenType.Null) ValidateLiveId(from[nameof(Id)]);
+			RejectNullProperties(from);
+		}
+	}
+
+	internal static PitItem FromHistory(JObject from) =>
+		new(from, captureClientLifecycleAttributes: true) { MissingRevisionTime = from["Modified"] == null };
 
 	private PitItem(JObject from, bool captureClientLifecycleAttributes) : base((JObject)from.DeepClone())
 	{

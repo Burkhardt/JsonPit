@@ -16,9 +16,7 @@ namespace JsonPit.Tests
 			pit.Add(item);
 			pit.Save(force: true);
 
-			var deletion = new PitItem(id);
-			deletion.DeleteProperty("Doomed");
-			pit.Add(deletion);
+			pit[id].DeleteProperty("Doomed");
 			pit.Save(force: true);
 
 			var projected = pit.Get(id);
@@ -40,9 +38,7 @@ namespace JsonPit.Tests
 			pit.Add(item);
 			pit.Save(force: true);
 
-			var deletion = new PitItem(id);
-			deletion.DeleteProperty("A");
-			pit.Add(deletion);
+			pit[id].DeleteProperty("A");
 			pit.Save(force: true);
 			pit.Dispose(); // release canonical-path ownership before reopening (CR003 §4)
 
@@ -64,9 +60,7 @@ namespace JsonPit.Tests
 			pit.Add(item);
 			pit.Save(force: true);
 
-			var deletion = new PitItem(id);
-			deletion.DeleteProperty("B");
-			pit.Add(deletion);
+			pit[id].DeleteProperty("B");
 			pit.Save(force: true);
 
 			var projected = pit.Get(id);
@@ -88,9 +82,7 @@ namespace JsonPit.Tests
 			pit.Add(item);
 			pit.Save(force: true);
 
-			var deletion = new PitItem(id);
-			deletion.DeleteProperty("A");
-			pit.Add(deletion);
+			pit[id].DeleteProperty("A");
 			pit.Save(force: true);
 
 			var projected = pit.Get(id);
@@ -110,9 +102,7 @@ namespace JsonPit.Tests
 			pit.Add(item);
 			pit.Save(force: true);
 
-			var deletion = new PitItem(id);
-			deletion.DeleteProperty("Status");
-			pit.Add(deletion);
+			pit[id].DeleteProperty("Status");
 			pit.Save(force: true);
 
 			var again = new PitItem(id);
@@ -135,9 +125,7 @@ namespace JsonPit.Tests
 			var beforeDelete = pit[id].Modified;
 
 			System.Threading.Thread.Sleep(20);
-			var deletion = new PitItem(id);
-			deletion.DeleteProperty("A");
-			pit.Add(deletion);
+			pit[id].DeleteProperty("A");
 			pit.Save(force: true);
 
 			var past = pit.GetAt(id, beforeDelete);
@@ -147,7 +135,7 @@ namespace JsonPit.Tests
 		}
 
 		[Fact]
-		public void Merge_NestedNull_RemovesOnlyNestedProperty()
+		public void Merge_RejectsNestedNull_ExplicitDeletePreservesSibling()
 		{
 			var pit = NewPit();
 			var id = NewId("DP_nested_merge_");
@@ -162,9 +150,8 @@ namespace JsonPit.Tests
 			pit.Save(force: true);
 
 			var mutation = new PitItem(id);
-			Assert.True(mutation.Merge(PitJson.ParseObject(@"{ 'What': { 'Chat': null } }")));
-			Assert.Equal(JTokenType.Null, mutation["What"]!["Chat"]!.Type);
-			pit.Add(mutation);
+			Assert.Throws<NullPropertyException>(() => mutation.Merge(PitJson.ParseObject(@"{ 'What': { 'Chat': null } }")));
+			pit[id].DeletePropertyPath("What.Chat");
 			pit.Save(force: true);
 
 			var projected = pit.Get(id);
@@ -192,8 +179,8 @@ namespace JsonPit.Tests
 			pit.Save(force: true);
 
 			var fragment = new PitItem(id);
-			fragment["What"] = new JObject { ["Chat"] = JValue.CreateNull() };
-			pit.Add(fragment);
+			fragment.DeletePropertyPath("What.Chat");
+			pit.AddHistorical(fragment);
 			pit.Save(force: true);
 
 			var what = Assert.IsType<JObject>(pit.Get(id)!["What"]);
@@ -211,9 +198,7 @@ namespace JsonPit.Tests
 			pit.Add(item);
 			pit.Save(force: true);
 
-			var deletion = new PitItem(id);
-			deletion.DeletePropertyPath("Action.Conversation.Chat");
-			pit.Add(deletion);
+			pit[id].DeletePropertyPath("Action.Conversation.Chat");
 			pit.Save(force: true);
 
 			var projected = pit.Get(id);
@@ -247,9 +232,7 @@ namespace JsonPit.Tests
 			pit.Add(item);
 			pit.Save(force: true);
 
-			var deletion = new PitItem(id);
-			deletion.DeletePropertyPath("What.Chat");
-			pit.Add(deletion);
+			pit[id].DeletePropertyPath("What.Chat");
 			pit.Save(force: true);
 			pit.Dispose();
 
@@ -271,9 +254,7 @@ namespace JsonPit.Tests
 			pit.Add(item);
 			pit.Save(force: true);
 
-			var deletion = new PitItem(id);
-			deletion.DeleteProperty("What.Chat");
-			pit.Add(deletion);
+			pit[id].DeleteProperty("What.Chat");
 			pit.Save(force: true);
 
 			var projected = pit.Get(id);

@@ -159,11 +159,13 @@ public sealed class LiveReferenceTests : IDisposable
 		pit.Add(item);
 		((INotifyCollectionChanged)item).CollectionChanged += (_, _) => { };
 		item.Add("Extra", 1);
-		item.Remove("Extra");
-		item["Role"] = null;
+		Assert.ThrowsAny<ArgumentException>(() => item.Remove("Extra"));
+		item.DeleteProperty("Extra");
+		Assert.Throws<NullPropertyException>(() => item["Role"] = PitJson.Parse("null"));
+		item.DeleteProperty("Role");
 		Assert.Null(item["Role"]);
 		var who = (JObject)item["Who"];
-		who.Remove("Owner");
+		item.DeletePropertyPath("Who.Owner");
 		((JArray)item["Tags"]).Add("second");
 		Assert.Equal(6, pit.HistoricItems["Ego"].Count);
 		Assert.Equal(2, ((JArray)pit["Ego"]["Tags"]).Count);
@@ -289,7 +291,8 @@ public sealed class LiveReferenceTests : IDisposable
 		pit.Add(item);
 		var who = (JObject)item["Who"];
 		((INotifyCollectionChanged)who).CollectionChanged += (_, _) => { };
-		who["Owner"] = null;
+		Assert.Throws<NullPropertyException>(() => who["Owner"] = null);
+		item.DeletePropertyPath("Who.Owner");
 		Assert.False(who.ContainsKey("Owner"));
 		Assert.Equal(2, pit.HistoricItems["Ego"].Count);
 	}
@@ -302,11 +305,10 @@ public sealed class LiveReferenceTests : IDisposable
 		pit.Add(item);
 		var who = (JObject)item["Who"];
 		((INotifyCollectionChanged)who).CollectionChanged += (_, _) => { };
-		who["Absent"] = null;
+		Assert.Throws<NullPropertyException>(() => who["Absent"] = null);
 		Assert.False(who.ContainsKey("Absent"));
 		Assert.Same(who, pit["Ego"]["Who"]);
-		Assert.Equal(2, pit.HistoricItems["Ego"].Count);
-		Assert.Null(pit.HistoricItems["Ego"].History[0]["Who"]["Absent"]?.Value<string>());
+		Assert.Single(pit.HistoricItems["Ego"].History);
 	}
 
 	[Fact]

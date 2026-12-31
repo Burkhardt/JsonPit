@@ -27,8 +27,9 @@ public sealed class SeedDispositionPolicyTests
 			Assert.True(pit.Add(new PitItem("A") { ["Name"] = "same" }));
 			Assert.Same(original, pit["A"]);
 			Assert.Equal(2, pit.HistoricItems["A"].Count);
-			Assert.True(pit.Add(new PitItem("A") { ["Other"] = null }));
-			Assert.False(pit.Add(new PitItem("A") { ["Other"] = null }));
+			Assert.Throws<NullPropertyException>(() => pit.Add(new PitItem("A") { ["Other"] = PitJson.Parse("null") }));
+			original.DeleteProperty("Other");
+			original.DeleteProperty("Other");
 			Assert.Null(pit["A"]["Other"]);
 			Assert.Equal(3, pit.HistoricItems["A"].Count);
 			pit.Save();

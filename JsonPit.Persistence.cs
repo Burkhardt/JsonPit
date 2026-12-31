@@ -133,7 +133,7 @@ public partial class Pit
 	{
 		void Replay(JObject obj)
 		{
-			var item = new PitItem(obj) { MissingRevisionTime = obj["Modified"] == null };
+			var item = PitItem.FromHistory(obj);
 			if (Revisions.IsDecision(item) && !decisionsEnabled)
 				throw new NotSupportedException("Decision requires the enabled canonical format.");
 			if (Revisions.IsDecision(item) && item.MissingRevisionTime) throw new FormatException("Decision requires Modified.");

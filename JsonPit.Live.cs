@@ -118,9 +118,9 @@ public partial class Pit
 	}
 
 	/// <summary>Called under the state gate and this identity's gate, never from an accessor.</summary>
-	private bool AppendFragment(LiveSlot slot, PitItem item, bool refreshModified, bool legacyTombstone = false)
+	private bool AppendFragment(LiveSlot slot, PitItem item, bool refreshModified)
 	{
-		if (refreshModified && !legacyTombstone) item.EnsureValidForLiveAdd();
+		// Live Adds are validated by AddCore. Explicit deletes may carry tombstones.
 		var stamped = false;
 		while (true)
 		{
