@@ -105,7 +105,9 @@ public partial class Pit
 			var projected = (JObject)live.Baseline.DeepClone();
 			foreach (var property in patch.Properties())
 				PitItems.ApplyProjectedProperty(projected, property.Name, property.Value);
-			if (JToken.DeepEquals(projected, live.Baseline)) return false;
+			// Explicitly clearing a default Note is meaningful even when the projected
+			// text is already empty. AppendFragment still suppresses duplicate deltas.
+			if (!patch.ContainsKey(nameof(live.Item.Note)) && JToken.DeepEquals(projected, live.Baseline)) return false;
 			return AppendFragment(slot, PitItem.CreateSparseMutation(live.Id, patch), refreshModified: true);
 		});
 	}
@@ -121,18 +123,20 @@ public partial class Pit
 	private bool AppendFragment(LiveSlot slot, PitItem item, bool refreshModified)
 	{
 		// Live Adds are validated by AddCore. Explicit deletes may carry tombstones.
+		var fragment = refreshModified ? item.LiveFragment() : item;
 		var stamped = false;
 		while (true)
 		{
 			var current = HistoricItems.GetOrAdd(item.Id, key => PitItems.Create(key, DefaultMaxCount));
-			if (current.LatestFragment() is { } top && EqualsIgnoringModified(top, item)) return false;
+			if (current.LatestFragment() is { } top && EqualsIgnoringModified(top, fragment)) return false;
 			if (refreshModified && !stamped)
 			{
 				item.Invalidate(NextLiveMutationTimestamp());
+				if (!ReferenceEquals(fragment, item)) fragment.Invalidate(item.Modified);
 				stamped = true;
 			}
 			if (!refreshModified) item.MarkPending();
-			var updated = current.Push(item);
+			var updated = current.Push(fragment);
 			if (ReferenceEquals(updated, current)) return false;
 			if (!HistoricItems.TryUpdate(item.Id, updated, current)) continue;
 			var adopt = refreshModified && (current.Count == 0 || current.LatestFragment()?.Deleted != false);

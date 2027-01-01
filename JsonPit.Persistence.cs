@@ -41,7 +41,23 @@ public partial class Pit
 	/// partially replaced pit.
 	/// </para>
 	/// </summary>
-	public bool Load(bool undercover = false)
+	public bool Load(bool undercover = false) => LoadCore(undercover, requireSnapshot: false);
+
+	/// <summary>Read active identities for a required policy pit. A missing, incomplete
+	/// or invalid snapshot must never grant permission by appearing to be empty.</summary>
+	public static string[] ReadRequiredIds(RaiPath directory)
+	{
+		using var pit = new Pit(directory, readOnly: true, autoload: false);
+		if (!pit.LoadCore(undercover: false, requireSnapshot: true))
+			throw new System.IO.FileNotFoundException("Required pit is missing.", pit.JsonFile.FullName);
+		var result = new PitMaintenanceResult(pit.JsonFile.FullName, false);
+		pit.MergePending(result);
+		if (result.ChangeFilesInvalid != 0)
+			throw new FormatException("Required pit has unreadable pending changes.");
+		return pit.AllUndeleted().Select(row => (string)row["Id"]).ToArray();
+	}
+
+	private bool LoadCore(bool undercover, bool requireSnapshot)
 	{
 		if (!JsonFile.Exists() && !canonicalSeen)
 			return false; // genuinely absent on initial creation — valid no-data case
@@ -70,6 +86,8 @@ public partial class Pit
 				var textFile = new TextFile(JsonFile.FullName);
 				var jsonArrayOfArrayOfObject = string.Join(Environment.NewLine, textFile.Read());
 				bool emptyFile = string.IsNullOrEmpty(jsonArrayOfArrayOfObject) || jsonArrayOfArrayOfObject.Length < 2;
+				if (emptyFile && requireSnapshot)
+					throw new FormatException("Required pit has no valid snapshot.");
 				if (emptyFile && expectData)
 				{
 					// The canonical file carried data before; empty content is a transient

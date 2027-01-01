@@ -362,7 +362,7 @@ namespace JsonPit.Tests
 				Assert.Equal(tombstone.Modified, visibleDeleted.Modified);
 				Assert.Null(visibleDeleted["Email"]);
 				Assert.Null(visibleDeleted["Country"]);
-				Assert.Null(visibleDeleted["Note"]);
+				Assert.Equal("", visibleDeleted.Note);
 			}
 			finally
 			{

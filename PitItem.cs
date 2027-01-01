@@ -60,10 +60,31 @@ public class PitItem : JObject, IEquatable<PitItem>
 		set => this[nameof(Deleted)] = value;
 #pragma warning restore RAI012
 	}
+	// JObject can suppress equal-value notifications. Assigning an explicit
+	// empty string on a detached delta must still override the default.
+	public new JToken this[string name]
+	{
+		get => base[name];
+		set
+		{
+			if (name == nameof(Note)) defaultNote = false;
+			base[name] = value;
+		}
+	}
+
+	internal PitItem LiveFragment()
+	{
+		if (!defaultNote || Note != "") return this;
+		var fragment = new PitItem();
+		foreach (var property in Properties())
+			if (property.Name != nameof(Note)) fragment.Add(property);
+		return fragment;
+	}
+
 	public string Note
 	{
 		get => (string)this[nameof(Note)];
-		set => this[nameof(Note)] = value;
+		set => this[nameof(Note)] = value ?? throw new NullPropertyException(nameof(Note));
 	}
 	#region Mutation
 	public bool SetProperty(string objectAsJsonString) => ExtendWith(PitJson.ParseObject(objectAsJsonString));
@@ -73,7 +94,7 @@ public class PitItem : JObject, IEquatable<PitItem>
 		ThrowIfProtectedTombstone(propertyName);
 		if (LiveBinding is { } live)
 		{
-			live.ApplyPatch(new JObject { [propertyName] = JValue.CreateNull() });
+			live.ApplyPatch(new JObject { [propertyName] = propertyName == nameof(Note) ? new JValue("") : JValue.CreateNull() });
 			return;
 		}
 		Deleted = false;
@@ -87,6 +108,11 @@ public class PitItem : JObject, IEquatable<PitItem>
 	public void DeletePropertyPath(string propertyPath)
 	{
 		var segments = ParsePropertyPath(propertyPath);
+		if (segments.Length == 1)
+		{
+			DeleteProperty(segments[0]);
+			return;
+		}
 		ThrowIfProtectedTombstone(segments[0]);
 		if (LiveBinding is { } live)
 		{
@@ -106,12 +132,6 @@ public class PitItem : JObject, IEquatable<PitItem>
 			live.ApplyPatch(patch);
 			return;
 		}
-		if (segments.Length == 1)
-		{
-			DeleteProperty(segments[0]);
-			return;
-		}
-
 		JObject container = this;
 		for (var index = 0; index < segments.Length - 1; index++)
 		{
@@ -193,6 +213,7 @@ public class PitItem : JObject, IEquatable<PitItem>
 		ValidatePropertyMutationPayload(obj, Id);
 		RejectNullProperties(obj);
 		if (LiveBinding is { } live) return live.ApplyPatch(obj);
+		if (obj.ContainsKey(nameof(Note))) defaultNote = false;
 		var originalClone = (JObject)DeepClone();
 		var mergeSettings = new JsonMergeSettings
 		{
@@ -241,6 +262,7 @@ public class PitItem : JObject, IEquatable<PitItem>
 			{
 				foreach (var attr in row)
 				{
+					if (attr.Key == nameof(Note)) defaultNote = false;
 					if (!JToken.DeepEquals(this[attr.Key], attr.Value))
 					{
 						this[attr.Key] = attr.Value;
@@ -354,28 +376,29 @@ public class PitItem : JObject, IEquatable<PitItem>
 		return segments;
 	}
 	#region Constructors
+	// Keep the initialized value on the object. Only a live Add may omit it
+	// from the detached fragment. Historical input always retains its own keys.
+	private bool defaultNote;
+	public PitItem(string id) : this(id, true) { }
+	public PitItem(string id, bool invalidate) : this(id, invalidate, "") => defaultNote = true;
 	public PitItem(string id, bool invalidate = true, string comment = "")
 	{
 		Id = id;
-		Note = comment;
+		Note = comment ?? throw new NullPropertyException(nameof(Note));
 		if (invalidate) Invalidate();
 		Deleted = false;
 	}
-	public PitItem(string id, object extendWith, string comment = "")
+	public PitItem(string id, object extendWith)
+		: this(id, JSON.SerializeDynamic(extendWith, JsonPitBase.jilOptions)) { }
+	public PitItem(string id, object extendWith, string comment)
 		: this(id, JSON.SerializeDynamic(extendWith, JsonPitBase.jilOptions), comment) { }
-	public PitItem(string id, string extendWithAsJson, string comment = "")
-	{
-		Id = id;
-		Note = comment;
-		Invalidate();
-		Deleted = false;
-		Extend(extendWithAsJson);
-	}
-	public PitItem(string id, bool invalidate, DateTimeOffset timestamp, string comment = "")
-		: this(id, invalidate, comment)
-	{
-		Modified = timestamp;
-	}
+	public PitItem(string id, string extendWithAsJson) : this(id) => Extend(extendWithAsJson);
+	public PitItem(string id, string extendWithAsJson, string comment)
+		: this(id, true, comment) => Extend(extendWithAsJson);
+	public PitItem(string id, bool invalidate, DateTimeOffset timestamp)
+		: this(id, invalidate) => Modified = timestamp;
+	public PitItem(string id, bool invalidate, DateTimeOffset timestamp, string comment)
+		: this(id, invalidate, comment) => Modified = timestamp;
 	public PitItem(PitItem other, DateTimeOffset? timestamp = null)
 		: base(other)
 	{
@@ -422,7 +445,8 @@ public class PitItem : JObject, IEquatable<PitItem>
 		Dirty = true;
 		try { Modified = (DateTimeOffset)this[nameof(Modified)]; }
 		catch (Exception) { Modified = DateTimeOffset.UtcNow; }
-		if (Property(nameof(Note)) is not null)
+		// Preserve historical null as a JSON null token for revision identity.
+		if (this[nameof(Note)] is { Type: not (JTokenType.Null or JTokenType.String) })
 			Note = (string)this[nameof(Note)];
 	}
 

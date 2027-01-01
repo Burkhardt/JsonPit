@@ -117,6 +117,7 @@ public class PitItems : ItemsBase, IEnumerable<PitItem>
 			{
 				[nameof(PitItem.Id)] = newest.Id,
 				[nameof(PitItem.Modified)] = newest.Modified,
+				[nameof(PitItem.Note)] = "",
 				[nameof(PitItem.Deleted)] = true
 			});
 		}
@@ -135,6 +136,7 @@ public class PitItems : ItemsBase, IEnumerable<PitItem>
 		accumulator[nameof(PitItem.Id)] = newest.Id;
 		accumulator[nameof(PitItem.Modified)] = newest.Modified;
 		accumulator[nameof(PitItem.Deleted)] = false;
+		accumulator[nameof(PitItem.Note)] ??= "";
 		return new PitItem(accumulator);
 	}
 	internal static bool ApplyProjectedProperty(JObject target, string name, JToken value)

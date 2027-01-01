@@ -27,8 +27,16 @@ JsonPit is not a relational table abstraction.
 Think of it like this:
 
 - A `Pit` is closer to a synchronized JSON document store than to a SQL table.
-- A `PitItem` is a JSON object identified by `Id`, with `Modified`, `Deleted`, `Note`, and arbitrary attributes.
-- JsonPit keeps history per item key, so updates are versioned rather than overwritten blindly in memory.
+- A `PitItem` is a JSON object identified by `Id`, with `Modified`, `Deleted`, `Note`, and application attributes.
+- JsonPit keeps a revision history for each item key.
+
+The user can add attributes of any name that fulfills the requirements of a valid JavaScript variable name except those reserved by JsonPit: Id, Modified, Note, Deleted.
+
+Every projected item includes a string `Note`. The default on `new PitItem(id)` is an empty string.
+An untouched default is omitted from the submitted change. Supplying a note explicitly,
+including an empty string, adds its value to history. On a live item, `DeleteProperty("Note")`
+clears the content to an empty string. Prior revisions retain their values. Rebuild C# callers
+against the corrected constructor overloads so omitted arguments bind correctly.
 
 That makes JsonPit useful when:
 
@@ -220,7 +228,7 @@ What this does:
 
 - opens or creates a pit rooted at a shared path
 - creates a `PitItem` named `Max`
-- adds arbitrary attributes
+- adds application attributes
 - saves the pit
 - reopens it from disk
 - reads the item back by key
@@ -296,9 +304,9 @@ people.Save();
 Notes:
 
 - `PitItem.SetProperty(...)` updates only the provided properties.
-- If the new value is identical to the old value, JsonPit does not treat it as a change.
+- Repeating the same sparse fragment leaves history unchanged. Explicitly clearing a default `Note` can add a revision even when the projected text was already empty.
 - Explicit `Pit.Add(new PitItem(...))` sparse fragments remain supported. Later fragments update the established live item without replacing its identity.
-- `PitItem.DeleteProperty(...)` removes a top-level property by appending a null tombstone; projected reads omit that property entirely while preserving older history for time travel.
+- `PitItem.DeleteProperty(...)` appends a tombstone for an application property. Projected reads omit it, and earlier values remain in history. For `Note` it appends empty text. `Id`, `Modified`, and `Deleted` reject property deletion.
 - Live items do not need to be added back after editing. `GetAt(...)` and exposed historical values are detached snapshots. Copies containing engine-managed lifecycle attributes are still rejected as client write payloads; genuine historical loaders use `AddHistorical(...)`.
 
 ## Mutation Tracking Mode
