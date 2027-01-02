@@ -1,8 +1,8 @@
-# Getting Started with JsonPit 5.2.2
+# Getting Started with JsonPit 5.2.3
 
 This guide is written for practical implementation work, especially when you want to use JsonPit from NuGet packages in another service such as OTW / AfricaStage.
 
-It is based on the current JsonPit 5.2.2 code and tests in this repository.
+It is based on the current JsonPit 5.2.3 code and tests in this repository.
 
 ## 4.x key decisions
 
@@ -51,7 +51,7 @@ It is not trying to replace a transactional database.
 
 ## Package Setup
 
-Use the coordinated NuGet package ids at version `5.2.2`:
+Use the coordinated NuGet package ids at version `5.2.3`:
 
 - `JsonPit`
 - `RaiUtils`
@@ -60,9 +60,9 @@ Use the coordinated NuGet package ids at version `5.2.2`:
 Typical install commands:
 
 ```bash
-dotnet add package JsonPit --version 5.2.2
-dotnet add package RaiUtils --version 5.2.2
-dotnet add package OsLibCore --version 5.2.2
+dotnet add package JsonPit --version 5.2.3
+dotnet add package RaiUtils --version 5.2.3
+dotnet add package OsLibCore --version 5.2.3
 ```
 
 Typical namespaces in code:

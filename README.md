@@ -8,11 +8,11 @@ Cloud-effect tests resolve the TestCloud role from the real RAIkeep configuratio
 TestCloud on both hosts. Missing prerequisites produce an explicit skip. Select the cloud cases
 with `dotnet test JsonPit.Tests --filter 'Category=CloudEffect'`.
 
-## 5.2.2
+## 5.2.3
 
-Coordinated 5.2.2 release; public behavior is aligned with the synchronized platform.
+Coordinated 5.2.3 release; public behavior is aligned with the synchronized platform.
 
-Latest release notes: [JsonPit 5.2.2 release notes](https://github.com/Burkhardt/RAIkeep/blob/main/doc/releases/v5.x/JsonPit_RELEASE_NOTES_5.x.md#522).
+Latest release notes: [JsonPit 5.2.3 release notes](https://github.com/Burkhardt/RAIkeep/blob/main/doc/releases/v5.x/JsonPit_RELEASE_NOTES_5.x.md#523).
 
 ## Previous Versions
 
@@ -23,13 +23,13 @@ For release notes and changelogs of earlier releases, see the [JsonPit 4.x Relea
 ### .NET CLI
 
 ```bash
-dotnet add package JsonPit --version 5.2.2
+dotnet add package JsonPit --version 5.2.3
 ```
 
 ### PackageReference
 
 ```xml
-<PackageReference Include="JsonPit" Version="5.2.2" />
+<PackageReference Include="JsonPit" Version="5.2.3" />
 ```
 
 JsonPit stores JSON documents with value history across processes, machines, and servers using [asynchronous persistence with eventual durability](https://github.com/Burkhardt/RAIkeep/blob/main/MANIFESTO.md#asynchronous-persistence-with-eventual-durability). Change requests and release notes are kept in the RAIkeep [documentation archive](https://github.com/Burkhardt/RAIkeep/tree/main/doc).
@@ -38,9 +38,9 @@ JsonPit stores JSON documents with value history across processes, machines, and
 
 ## Start Here
 
-For the 5.2.2 live-reference behavior, read [MUTATION_TRACKING.md](https://github.com/Burkhardt/JsonPit/blob/main/MUTATION_TRACKING.md). It defines the supported mutation API, per-instance tracking modes, and detection-time timestamps for fallback edits. Agents and contributors should also read [AGENTS.md](https://github.com/Burkhardt/JsonPit/blob/main/AGENTS.md).
+For the 5.2.3 live-reference behavior, read [MUTATION_TRACKING.md](https://github.com/Burkhardt/JsonPit/blob/main/MUTATION_TRACKING.md). It defines the supported mutation API, per-instance tracking modes, and detection-time timestamps for fallback edits. Agents and contributors should also read [AGENTS.md](https://github.com/Burkhardt/JsonPit/blob/main/AGENTS.md).
 
-If you want to use JsonPit 5.2.2 from NuGet in another service or agent workflow, start with [GettingStarted.md](https://github.com/Burkhardt/JsonPit/blob/main/GettingStarted.md).
+If you want to use JsonPit 5.2.3 from NuGet in another service or agent workflow, start with [GettingStarted.md](https://github.com/Burkhardt/JsonPit/blob/main/GettingStarted.md).
 
 That guide now covers:
 
